@@ -480,7 +480,8 @@ describe('oa-client.mjs', () => {
     expect([
       await title(pageFor('HCCS')('Registered apps', '')),
       await title(pageFor('<O&A>')('Refused', '')),
-    ]).toEqual(['Registered apps · HCCS sign-in', 'Refused · &#60;O&#38;A&#62; sign-in'])
+      await title(pageFor('HCCS')('HCCS sign-in', '')),
+    ]).toEqual(['Registered apps · HCCS sign-in', 'Refused · &#60;O&#38;A&#62; sign-in', 'HCCS sign-in'])
   })
 
   it('quotes a literal so it stays one', () => {

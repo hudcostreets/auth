@@ -5,14 +5,15 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0
 
 export type Page = (title: string, body: string, status?: number, opts?: { headers?: Record<string, string>; wide?: boolean }) => Response
 
-/** The page renderer for a broker run by `org` (`ORG_NAME`), whose tab titles end "· <org> sign-in". */
+/** The page renderer for a broker run by `org` (`ORG_NAME`), whose tab titles end "· <org> sign-in" (the home page's is just that). */
 export const pageFor = (org: string): Page => (title, body, status = 200, { headers = {}, wide = false } = {}) => {
+  const site = `${org} sign-in`
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · ${esc(org)} sign-in</title>
+<title>${esc(title === site ? site : `${title} · ${site}`)}</title>
 <link rel="icon" href="${FAVICON}">
 <style>
 :root { color-scheme: light dark; --fg: #1a1a1a; --bg: #fafafa; --muted: #666; --accent: #2563eb; --card: #fff; --border: #ddd }
