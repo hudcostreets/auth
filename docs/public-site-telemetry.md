@@ -13,7 +13,7 @@ What it does, by default:
 
 ## Adopting
 
-**1. A D1 database**, with the combined migrations (the session-log and activity tracks plus the rate table, in one directory):
+**1. The site's own D1 database.** The site creates it, binds it and owns its data; this package ships only its schema, the combined migrations (the session-log and activity tracks plus the rate table, in one directory):
 
 ```toml
 # wrangler.toml
