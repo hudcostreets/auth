@@ -1,0 +1,227 @@
+/*
+ * Optional styles for `<GrantsPanel>` and `<UserMenu>`. Set the variables on
+ * `.oa-ui` to theme them; the user menu's popover is portaled to `<body>`, so set
+ * them there rather than on an ancestor. The defaults follow the OS color scheme;
+ * a page with its own theme sets at least the surface and ink:
+ *
+ *   .oa-ui { --oa-ui-surface: #14161a; --oa-ui-ink: #e8e8e8; color-scheme: dark; }
+ *
+ * The defaults have no specificity (`:where`), so a host's rule wins whichever
+ * stylesheet loads first.
+ */
+:where(.oa-ui) {
+  color-scheme: light dark;
+  --oa-ui-surface: Canvas;
+  --oa-ui-ink: CanvasText;
+  --oa-ui-muted: color-mix(in srgb, var(--oa-ui-ink) 65%, transparent);
+  --oa-ui-line: color-mix(in srgb, var(--oa-ui-ink) 20%, transparent);
+  --oa-ui-panel: color-mix(in srgb, var(--oa-ui-ink) 6%, transparent);
+  --oa-ui-accent: #2563eb;
+  --oa-ui-on-accent: #fff;
+  --oa-ui-danger: #d14343;
+  color: var(--oa-ui-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* Its own surface, so the ink is legible on a host whose scheme differs from the OS's. */
+:where(.oa-ui-grants) { background: var(--oa-ui-surface); }
+.oa-ui *,
+.oa-ui-um-trigger { box-sizing: border-box; }
+.oa-ui-muted { color: var(--oa-ui-muted); font-size: 13px; }
+.oa-ui-error { color: var(--oa-ui-danger); margin: 8px 0 0; }
+
+.oa-ui-btn {
+  background: var(--oa-ui-panel);
+  border: 1px solid var(--oa-ui-line);
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 10px;
+}
+.oa-ui-btn:disabled { cursor: default; opacity: 0.6; }
+.oa-ui-btn-primary { background: var(--oa-ui-accent); border-color: var(--oa-ui-accent); color: var(--oa-ui-on-accent); }
+.oa-ui-btn-danger { border-color: var(--oa-ui-danger); color: var(--oa-ui-danger); }
+.oa-ui-linkish { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+.oa-ui-tag { border: 1px solid var(--oa-ui-line); border-radius: 999px; color: var(--oa-ui-muted); display: inline-block; font-size: 12px; padding: 0 8px; }
+.oa-ui-tag-dead { border-color: var(--oa-ui-danger); color: var(--oa-ui-danger); }
+
+/* Share links */
+.oa-ui-grants { display: grid; gap: 16px; }
+.oa-ui-form { display: grid; gap: 10px; max-width: 480px; }
+.oa-ui-form label,
+.oa-ui-form fieldset { display: grid; gap: 4px; }
+.oa-ui-form fieldset { border: 0; margin: 0; padding: 0; }
+.oa-ui-form legend { padding: 0 0 4px; }
+.oa-ui-form label.oa-ui-check,
+.oa-ui-facts label.oa-ui-check { align-items: baseline; display: flex; gap: 6px; }
+.oa-ui-input {
+  background: transparent;
+  border: 1px solid var(--oa-ui-line);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+  padding: 4px 8px;
+}
+.oa-ui-list { display: grid; gap: 10px; }
+.oa-ui-card { background: var(--oa-ui-panel); border: 1px solid var(--oa-ui-line); border-radius: 8px; padding: 12px; }
+.oa-ui-card-revoked { opacity: 0.65; }
+.oa-ui-card-head { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.oa-ui-card-head h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+.oa-ui-row { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+.oa-ui-facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 10px 0; }
+.oa-ui-facts dt { color: var(--oa-ui-muted); font-size: 12px; }
+.oa-ui-facts dd { margin: 0; }
+.oa-ui-token { border: 1px solid var(--oa-ui-accent); border-radius: 6px; margin-top: 10px; padding: 8px; }
+.oa-ui-token p { margin: 0 0 6px; }
+.oa-ui-copyrow { display: flex; gap: 6px; }
+.oa-ui-copyrow input { flex: 1; min-width: 0; }
+.oa-ui-links { margin: 4px 0 0; }
+.oa-ui-copy { align-items: center; display: inline-flex; gap: 4px; position: relative; vertical-align: middle; }
+.oa-ui-copy-btn {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--oa-ui-muted);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+}
+.oa-ui-copy-btn:hover,
+.oa-ui-copy-btn:focus-visible { background: var(--oa-ui-panel); color: var(--oa-ui-ink); }
+.oa-ui-copy-btn[data-state="copied"] { color: var(--oa-ui-accent); }
+.oa-ui-tooltip {
+  background: var(--oa-ui-ink);
+  border-radius: 4px;
+  bottom: calc(100% + 4px);
+  color: var(--oa-ui-surface);
+  font-size: 12px;
+  left: 50%;
+  padding: 2px 6px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
+}
+.oa-ui-copy .oa-ui-error { font-size: 12px; }
+
+/* User menu */
+.oa-ui-um-trigger {
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0;
+}
+.oa-ui-um-trigger span,
+.oa-ui-um-identity > span { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }
+.oa-ui-um-pop {
+  background: var(--oa-ui-surface);
+  border: 1px solid var(--oa-ui-line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  width: 280px;
+  z-index: 1000;
+}
+.oa-ui-um-identity { align-items: center; display: flex; gap: 10px; padding: 6px 8px 10px; }
+.oa-ui-um-name { font-weight: 600; overflow-wrap: anywhere; }
+.oa-ui-um-email { color: var(--oa-ui-muted); font-size: 13px; overflow-wrap: anywhere; }
+.oa-ui-um-menu { border-top: 1px solid var(--oa-ui-line); padding: 4px 0; }
+.oa-ui-um-item {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  padding: 6px 8px;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+.oa-ui-um-item:hover,
+.oa-ui-um-item:focus-visible { background: var(--oa-ui-panel); }
+
+/* "Sign in with OA" (`<OaSignInButton>`): its styles are `OA_SIGNIN_CSS` (src/signin), which the build appends here. */
+
+:where(.oa-signin) {
+  --oa-signin-bg: #a99b8d;
+  --oa-signin-ink: #1f1e1b;
+  --oa-signin-line: var(--oa-signin-bg);
+  --oa-signin-ring: currentColor;
+  --oa-signin-stem: currentColor;
+  --oa-signin-tile: transparent;
+  --oa-signin-radius: 4px;
+}
+:where(.oa-signin-neutral) {
+  --oa-signin-bg: light-dark(#fff, #131314);
+  --oa-signin-ink: light-dark(#1f1e1b, #e3e3e3);
+  --oa-signin-line: light-dark(#747775, #8e918f);
+  --oa-signin-ring: light-dark(#696751, #a99b8d);
+  --oa-signin-stem: light-dark(#9c683c, #b57e4f);
+}
+:where(.oa-signin-blue) {
+  --oa-signin-bg: #224a82;
+  --oa-signin-ink: #fff;
+  --oa-signin-ring: #696751;
+  --oa-signin-stem: #9c683c;
+  --oa-signin-tile: #fff;
+}
+.oa-signin {
+  align-items: center;
+  background: var(--oa-signin-bg);
+  border: 1px solid var(--oa-signin-line);
+  border-radius: var(--oa-signin-radius);
+  box-sizing: border-box;
+  color: var(--oa-signin-ink);
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  text-decoration: none;
+  width: 100%;
+}
+.oa-signin:hover { filter: brightness(1.06); }
+.oa-signin:focus-visible { outline: 2px solid var(--oa-signin-ink); outline-offset: 2px; }
+.oa-signin-logo {
+  align-items: center;
+  background: var(--oa-signin-tile);
+  border-radius: calc(var(--oa-signin-radius) - 1px);
+  display: flex;
+  flex: none;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+.oa-signin-blue .oa-signin-logo { height: 32px; margin-left: -8px; width: 32px; }
+.oa-signin-blue:not(.oa-signin-account) .oa-signin-spacer { width: 24px; }
+.oa-signin-blue.oa-signin-account .oa-signin-logo { margin: 0 -8px 0 0; }
+.oa-signin-ring { fill: var(--oa-signin-ring); }
+.oa-signin-stem { fill: var(--oa-signin-stem); }
+.oa-signin-label { flex: 1; text-align: center; }
+.oa-signin-spacer { flex: none; width: 22px; }
+.oa-signin-account { padding: 4px 12px 4px 8px; }
+.oa-signin-avatar {
+  align-items: center;
+  background: color-mix(in srgb, var(--oa-signin-ink) 18%, transparent);
+  border-radius: 50%;
+  display: flex;
+  flex: none;
+  font-size: 13px;
+  height: 28px;
+  justify-content: center;
+  object-fit: cover;
+  width: 28px;
+}
+.oa-signin-who { display: flex; flex: 1; flex-direction: column; line-height: 1.25; min-width: 0; text-align: left; }
+.oa-signin-email { font-size: 12px; font-weight: 400; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
