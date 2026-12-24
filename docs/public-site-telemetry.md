@@ -44,7 +44,9 @@ openssl rand -base64 32 | wrangler secret put ADMIN_SESSION_SECRET  # the admin 
 wrangler secret put SLACK_BOT_TOKEN                                 # a bot with chat:write in the channel
 ```
 
-The Slack channel is a `[vars]` entry (`TELEMETRY_CHANNEL`). Point it at a private channel: visits name places and browsers.
+The visitor secret must be at least 16 characters (32 random bytes, as above, is plenty); shorter or unset, nothing is logged. The Slack channel is a `[vars]` entry (`TELEMETRY_CHANNEL`). Point it at a private channel: visits name places and browsers.
+
+Until each secret is set, what it gates is off and the admin pages' banner says which: no `TELEMETRY_SECRET`, no logging; no `SLACK_BOT_TOKEN`, visits kept but not posted; no `OA_LOGIN_CLIENT_SECRET` or `ADMIN_SESSION_SECRET`, no admin sign-in. So the Worker can deploy before they're all set.
 
 **3. The Worker:**
 
@@ -98,5 +100,7 @@ The admin pages are at `/admin/telemetry`: visits, each visit's lines and sessio
 | `throttle` | `{ perMinute: 30 }` | or a Workers rate-limiting binding |
 | `appEvents` | none | the site's own `slog()` events, as `sessionLogRoutes` takes them |
 | `paths` | `/api/session-log`, `/api/activity`, `/admin/telemetry` | |
+
+`origin` names the site in Slack links, burst ids and error fingerprints, whatever the request's own origin (`http://` under `wrangler dev`).
 
 `brokerAdmin` signs admins in through the broker's start and callback routes (`/auth/oa`, `/auth/oa/callback`) on the admin pages only; the rest of the site stays sign-in-free. Anyone the broker signs in who isn't in `emails` is refused. For other admin access, pass any `AdminAccess` (`requireAdmin`, and optionally `viewer`, `signInUrl`, `signOutCookies` and `fetch`).

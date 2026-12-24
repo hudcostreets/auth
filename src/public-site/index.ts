@@ -93,6 +93,7 @@ export function publicSiteTelemetry(o: PublicSiteTelemetryOptions): PublicSiteTe
   const secret = o.secret ?? ''
   if (secret.length < 16) problems.push('the visitor secret is unset or shorter than 16 characters: nothing is logged')
   if (!o.admin) problems.push('no admin access: the admin pages and /api/activity refuse everyone')
+  problems.push(...(o.admin?.problems ?? []))
 
   const link = (path: string): string | null => (origin ? `${origin}${path}` : null)
   const sinks: ActivitySink[] = []
@@ -155,6 +156,8 @@ export function publicSiteTelemetry(o: PublicSiteTelemetryOptions): PublicSiteTe
       ? { id: `email:${who.email}`, name: who.email, via: 'sso' }
       : { id: (await visitor(req)).id, name: (await visitor(req)).name, via: 'public' },
     client: async ({ req }) => (await visitor(req)).id.slice('visitor:'.length),
+    // The configured origin, not the request's (`http://` under `wrangler dev`, or a proxy's).
+    ...(origin ? { origin } : {}),
   })
   const quiet = (what: string) => (e: unknown) => console.error(`telemetry: ${what}: ${(e as Error).message}`)
   const sessionLog = sessionLogRoutes({

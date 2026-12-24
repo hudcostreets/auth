@@ -217,19 +217,36 @@ describe('brokerAdmin', () => {
   const SECRET = 'admin-session-secret-0123456789'
   const opts = { issuer: 'https://login.example', clientId: 'site-telemetry', clientSecret: 'client-secret', secret: SECRET, emails: ['Ann@Site.example'], home: '/admin/telemetry' }
 
-  it("starts at the broker with this site's client and callback, and 404s its routes when unconfigured", async () => {
-    const start = (await brokerAdmin(opts).fetch!(new Request(`${ORIGIN}/auth/oa?next=%2Fadmin%2Ftelemetry`)))!
+  it("starts at the broker with this site's client and callback", async () => {
+    const on = brokerAdmin(opts)
+    const start = (await on.fetch!(new Request(`${ORIGIN}/auth/oa?next=%2Fadmin%2Ftelemetry`)))!
     const to = new URL(start.headers.get('location')!)
-    const off = brokerAdmin({ ...opts, clientSecret: '' })
     expect([
       start.status,
       `${to.origin}${to.pathname}`,
       [to.searchParams.get('client_id'), to.searchParams.get('redirect_uri')],
+      await on.fetch!(new Request(`${ORIGIN}/nyc`)),
+      on.signInUrl!('/admin/telemetry/errors'),
+      on.problems,
+    ]).toEqual([302, 'https://login.example/oidc/authorize', ['site-telemetry', `${ORIGIN}/auth/oa/callback`], null, '/auth/oa?next=%2Fadmin%2Ftelemetry%2Ferrors', undefined])
+  })
+
+  it('unconfigured (a Worker secret not yet set): admits nobody, 404s its routes, and says why, never throwing', async () => {
+    const off = brokerAdmin({ ...opts, clientSecret: undefined, secret: '' })
+    const refused = await off.requireAdmin(new Request(`${ORIGIN}/admin/telemetry`))
+    expect([
+      off.problems,
+      brokerAdmin({ ...opts, emails: [' '] }).problems,
+      [refused instanceof Response && refused.status, refused instanceof Response && await refused.json()],
       (await off.fetch!(new Request(`${ORIGIN}/auth/oa`)))!.status,
       await off.fetch!(new Request(`${ORIGIN}/nyc`)),
-      off.signInUrl!('/admin/telemetry/errors'),
-    ]).toEqual([302, 'https://login.example/oidc/authorize', ['site-telemetry', `${ORIGIN}/auth/oa/callback`], 404, null, '/auth/oa?next=%2Fadmin%2Ftelemetry%2Ferrors'])
-    expect(() => brokerAdmin({ ...opts, emails: [' '] })).toThrow('telemetry: brokerAdmin needs at least one admin email')
+      off.signInUrl,
+    ]).toEqual([
+      ['admin sign-in is off: client secret, session secret unset'],
+      ['admin sign-in is off: no admin emails'],
+      [503, { error: 'admin sign-in is not configured' }],
+      404, null, undefined,
+    ])
   })
 
   it("admits a listed admin; anyone else's session (an admin since removed) reads as signed out", async () => {
@@ -283,18 +300,18 @@ describe('publicSiteTelemetry', () => {
     requireAdmin: async req => (req.headers.get('x-admin') ? { who: 'ann@site.example' } : Response.json({ error: 'sign in' }, { status: 401 })),
     signInUrl: next => `/auth/oa?next=${encodeURIComponent(next)}`,
   }
-  function setup(o: { throttle?: { perMinute: number }; slackToken?: string } = {}) {
+  function setup(o: { throttle?: { perMinute: number }; slackToken?: string; admin?: AdminAccess } = {}) {
     const { db, raw } = testDbRaw(['public-site'], { core: false })
     close.push(() => raw.close())
     const slack = fakeSlack()
     vi.stubGlobal('fetch', slack.fetch)
     const t = publicSiteTelemetry({
-      db, origin: ORIGIN, secret: 'telemetry-test-secret-0123456789', admin,
+      db, origin: ORIGIN, secret: 'telemetry-test-secret-0123456789', admin: o.admin ?? admin,
       slack: { token: o.slackToken ?? 'fake-test-token', channel: 'C1' },
       ...(o.throttle ? { throttle: o.throttle } : {}),
     })
-    const post = (events: unknown[], seq = 0) => {
-      const r = new Request(`${ORIGIN}/api/session-log`, {
+    const post = (events: unknown[], seq = 0, base = ORIGIN) => {
+      const r = new Request(`${base}/api/session-log`, {
         method: 'POST', body: JSON.stringify({ sid: 'tab-aaaaaa', pid: 'pid-111111', seq, build: 'b1', events }),
         headers: { 'user-agent': CHROME_MAC, 'cf-connecting-ip': '203.0.113.5' },
       })
@@ -337,14 +354,24 @@ describe('publicSiteTelemetry', () => {
   it("leaves the site's own paths alone, throttles a client, and keeps visits unposted on a bad Slack config", async () => {
     const s = setup({ throttle: { perMinute: 2 } })
     const statuses = [(await s.post([ERROR], 0))?.status, (await s.post([ERROR], 1))?.status, (await s.post([ERROR], 2))?.status]
-    const bad = setup({ slackToken: '' })
-    await bad.post([ERROR])
+    const bad = setup({ slackToken: '', admin: brokerAdmin({ issuer: 'https://login.example', clientId: 'site-telemetry', clientSecret: undefined, secret: undefined, emails: ['ann@site.example'], home: '/admin/telemetry' }) })
+    // Under `wrangler dev` the request is http://: the configured origin still names the burst.
+    await bad.post([ERROR], 0, ORIGIN.replace('https:', 'http:'))
+    const page = await bad.page('/admin/telemetry', false)
     expect([
       await s.t.fetch(new Request(`${ORIGIN}/nyc`)),
       statuses,
       bad.t.problems,
       bad.slack.calls,
-      (bad.raw.prepare('SELECT COUNT(*) AS n FROM activity_bursts').get() as { n: number }).n,
-    ]).toEqual([null, [204, 204, 429], ['the Slack token is empty: visits are kept, not posted'], [], 1])
+      bad.raw.prepare('SELECT origin FROM activity_bursts').all(),
+      [page.status, cells(await page.text()), (await bad.page('/admin/telemetry', false).then(r => r.text())).match(/<h1>(.*?)<\/h1>/)?.[1]],
+    ]).toEqual([
+      null,
+      [204, 204, 429],
+      ['admin sign-in is off: client secret, session secret unset', 'the Slack token is empty: visits are kept, not posted'],
+      [],
+      [{ origin: ORIGIN }],
+      [503, [], 'Not available'],
+    ])
   })
 })

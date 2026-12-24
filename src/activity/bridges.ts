@@ -31,6 +31,9 @@ export interface SessionActivityOptions {
   event?: (event: SlogEvent, receivedMs: number) => Pick<ActivityEvent, 'kind' | 'line' | 'path' | 'fp'> | null
   /** An opaque fingerprint of the batch's client (hash the IP with a secret, plus the user agent); never a raw address. */
   client?: (input: StoredSession) => string | null | Promise<string | null>
+  /** The site's own origin, for events' ids, their burst, and fingerprints. Default: the request's, which differs from
+   *  the public one behind a proxy or under `wrangler dev` (`http://`). */
+  origin?: string
 }
 
 /** An error event's line: its message, or a failed request's method, path (no query) and status or failure. */
@@ -109,7 +112,7 @@ export function sessionLogActivity(feed: ActivityFeed, options: SessionActivityO
       const receipt = now()
       const client = (await options.client?.(input)) ?? null
       // Stable per-event keys allow safe retry after partially bridging a stored batch.
-      const origin = new URL(req.url).origin
+      const origin = options.origin ?? new URL(req.url).origin
       for (const [index, event] of batch.events.entries()) {
         const mapped = (options.event ?? sessionEvent)(event, receipt * 1000)
         if (!mapped) continue

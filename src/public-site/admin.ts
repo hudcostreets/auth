@@ -18,6 +18,8 @@ export interface AdminAccess {
   signOutCookies?(req: Request): Promise<string[]>
   /** The access's own routes (the broker's start and callback): a Response, or null. */
   fetch?(req: Request): Promise<Response | null>
+  /** What's misconfigured, for the admin pages' banner: with any, nobody is admitted. */
+  problems?: readonly string[]
 }
 
 /** A gate that signs people in only through a provider: no share links, so no grant table to set up. */
@@ -36,16 +38,20 @@ const NO_GRANTS: GrantStore = {
   list: async () => [],
 }
 
+/**
+ * Any of `issuer`, `clientId`, `clientSecret`, `secret` or `emails` unset or empty (a Worker secret not yet set, say):
+ * admin sign-in is off, nobody is admitted, and `problems` says why. Never a throw: a bad config never takes the site down.
+ */
 export interface BrokerAdminOptions {
   /** The broker: `https://login.hccs.dev`. */
-  issuer: string
+  issuer: string | undefined
   /** This site's client at the broker, registered with the callback `https://<site>/auth/oa/callback`. */
-  clientId: string
-  clientSecret: string
+  clientId: string | undefined
+  clientSecret: string | undefined
   /** Signs the admin session cookie: a random secret of its own (not the visitor-hash one). */
-  secret: string
+  secret: string | undefined
   /** Who may read: everyone else the broker signs in is refused. */
-  emails: readonly string[]
+  emails: readonly string[] | undefined
   /** Where failed sign-ins land (`?error=oa:<why>`), and signed-in ones without a `next`: the admin pages. */
   home: string
   /** Default `telemetry_admin`. */
@@ -59,33 +65,47 @@ const json = (value: unknown, status: number): Response =>
 
 /**
  * Admins signed in through the broker: its start and callback routes, an admin session on this site only, and
- * `requireAdmin` for the telemetry routes and pages. Unconfigured (an empty client id or secret) it refuses everyone,
- * and its routes 404.
+ * `requireAdmin` for the telemetry routes and pages. Unconfigured, it refuses everyone (503), its routes 404, and
+ * `problems` says what's missing.
  */
 export function brokerAdmin(o: BrokerAdminOptions): AdminAccess {
-  const emails = o.emails.map(e => e.trim().toLowerCase()).filter(Boolean)
-  if (!emails.length) throw new TypeError('telemetry: brokerAdmin needs at least one admin email')
+  const emails = (o.emails ?? []).map(e => e.trim().toLowerCase()).filter(Boolean)
   const startPath = o.startPath ?? OA_START_PATH
   const callbackPath = o.callbackPath ?? OA_CALLBACK_PATH
-  const gate = o.secret
-    ? createGate({ store: NO_GRANTS, secret: o.secret, adminEmails: emails, cookieName: o.cookieName ?? 'telemetry_admin' })
-    : null
+  const unset = (Object.entries({ issuer: o.issuer, 'client id': o.clientId, 'client secret': o.clientSecret, 'session secret': o.secret }))
+    .filter(([, v]) => !v?.trim()).map(([k]) => k)
+  const problems = [
+    ...(unset.length ? [`admin sign-in is off: ${unset.join(', ')} unset`] : []),
+    ...(emails.length ? [] : ['admin sign-in is off: no admin emails']),
+  ]
+  if (problems.length) {
+    return {
+      problems,
+      requireAdmin: async () => json({ error: 'admin sign-in is not configured' }, 503),
+      viewer: async () => null,
+      async fetch(req) {
+        const { pathname } = new URL(req.url)
+        return pathname === startPath || pathname === callbackPath ? new Response('Not found', { status: 404 }) : null
+      },
+    }
+  }
+  const gate = createGate({ store: NO_GRANTS, secret: o.secret!, adminEmails: emails, cookieName: o.cookieName ?? 'telemetry_admin' })
   const env = { OA_LOGIN_ISSUER: o.issuer, OA_LOGIN_CLIENT_ID: o.clientId, OA_LOGIN_CLIENT_SECRET: o.clientSecret }
   const cfg = (req: Request) => oaLoginOptions(gate, env, req, { startPath, callbackPath, signInPath: o.home, home: o.home })
   const admin = async (req: Request): Promise<string | null> => {
-    const auth = gate ? await gate.authenticate(req, Date.now(), { logView: false }) : null
+    const auth = await gate.authenticate(req, Date.now(), { logView: false })
     return auth?.kind === 'sso' && auth.admin ? auth.email : null
   }
   return {
     async requireAdmin(req) {
-      const auth = gate ? await gate.authenticate(req, Date.now(), { logView: false }) : null
+      const auth = await gate.authenticate(req, Date.now(), { logView: false })
       if (!auth) return json({ error: 'sign in' }, 401)
       if (auth.kind !== 'sso' || !auth.admin) return json({ error: 'forbidden' }, 403)
       return { who: auth.email }
     },
     viewer: admin,
     signInUrl: next => `${startPath}?next=${encodeURIComponent(next)}`,
-    signOutCookies: async req => (gate ? gate.signOutCookies(req) : []),
+    signOutCookies: async req => gate.signOutCookies(req),
     async fetch(req) {
       const { pathname } = new URL(req.url)
       if (pathname === startPath) return oaStart(cfg(req), req)

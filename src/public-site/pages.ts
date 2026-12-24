@@ -119,7 +119,8 @@ ${body}
       }
       return new Response(null, { status: 302, headers: { location: o.admin.signInUrl(`${url.pathname}${url.search}`), 'cache-control': 'no-store' } })
     }
-    return html(layout('Not an admin', '<p>This account can’t read this site’s telemetry.</p>', true), admin.status)
+    if (admin.status === 403) return html(layout('Not an admin', '<p>This account can’t read this site’s telemetry.</p>', true), 403)
+    return html(layout('Not available', '<p>Admin sign-in isn’t set up for this site.</p>', false), admin.status)
   }
 
   async function bursts(url: URL): Promise<string> {
