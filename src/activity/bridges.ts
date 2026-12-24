@@ -33,10 +33,18 @@ export interface SessionActivityOptions {
   client?: (input: StoredSession) => string | null | Promise<string | null>
 }
 
+/** An error event's line: its message, or a failed request's method, path (no query) and status or failure. */
+function errorLine(e: SlogEvent): string {
+  if (e.msg !== undefined) return String(e.msg)
+  if (e.k !== 'api') return `${e.k}${e.s !== undefined ? ` ${e.s}` : ''}`
+  const req = `${typeof e.m === 'string' ? e.m : 'GET'} ${String(e.u ?? '').split(/[?#]/)[0]}`
+  return e.s ? `${req} ${e.s}` : `${req}: ${typeof e.err === 'string' ? e.err : 'failed'}`
+}
+
 function sessionEvent(event: SlogEvent, receivedMs: number): Pick<ActivityEvent, 'kind' | 'line' | 'path' | 'fp'> | null {
   const { k } = event
   if (k === 'dropped') return null
-  if (isErrorEvent(event, receivedMs)) return { kind: 'error', line: String(event.msg ?? `${k} ${event.s ?? ''}`).slice(0, 2000) }
+  if (isErrorEvent(event, receivedMs)) return { kind: 'error', line: errorLine(event).slice(0, 2000) }
   if (k === 'start' || k === 'nav') {
     const path = typeof event.u === 'string' ? activityPath(event.u) : undefined
     return { kind: k === 'start' ? 'view' : 'nav', line: path, path }
