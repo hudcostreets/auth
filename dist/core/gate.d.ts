@@ -138,8 +138,9 @@ export interface GateOptions {
      * it, an email sign-in works like a share link: the session its link or code mints names its row (`src`), and is
      * re-joined to it on every request, so `revokeSignIn` (or the person signing out) ends that session, and only that
      * one. A session naming a row is refused by a gate without this, or once the row is gone: keep rows at least as long
-     * as sessions last. Needs `migrations/0010_pending_auth_revoked.sql`. Retained mode doesn't use it yet: its logins
-     * don't name their sign-in.
+     * as sessions last. Needs `migrations/0010_pending_auth_revoked.sql`. In retained mode a login names its sign-in
+     * the same way (`retained_sessions.src`, `migrations/0011_retained_sessions_src.sql`), and signing out of it, or
+     * removing it from the browser, revokes the sign-in.
      */
     emailSignIns?: PendingAuthStore;
 }
@@ -154,6 +155,8 @@ export interface AuthenticationResult {
      * failure; 0 for a cookie minted before sessions carried `iat`.
      */
     issuedAt: number | null;
+    /** The email sign-in the session came from (its `src`), when the gate keeps them (`emailSignIns`); else null. */
+    signInId: string | null;
 }
 export type RequestAccessResult = 
 /** Policy matched: a grant was minted and handed to `notify` immediately. */
@@ -329,6 +332,7 @@ export declare function createGate(opts: GateOptions): {
             auth: Auth | null;
             reason: SessionLossReason | null;
             issuedAt: number | null;
+            signInId: string | null;
         }>;
         selection(req: Request, nowMs: number): Promise<string | null>;
         signIn(req: Request, email: string, nowMs: number, proof?: EmailProof): Promise<string[]>;
@@ -361,6 +365,9 @@ export declare function createGate(opts: GateOptions): {
     mint: (draft: NewGrant, nowMs?: number) => Promise<MintResult>;
     revoke: (id: string, nowMs?: number) => Promise<boolean>;
     revokeSignIn: (id: string, nowMs?: number) => Promise<boolean>;
+    consumeRef: (req: Request, signInId: string, nowMs?: number) => Promise<{
+        ref: string;
+    } | null>;
     /** The email sign-ins (`emailSignIns`), or undefined when the gate doesn't keep them. */
     emailSignIns: PendingAuthStore | undefined;
     rotate: (id: string, { endSessions, keepToken }?: {
